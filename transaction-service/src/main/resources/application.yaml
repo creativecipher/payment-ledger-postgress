@@ -1,0 +1,54 @@
+server:
+  # 8052 is default port if server_port not set
+  port: 8053
+
+spring:
+  application:
+    name: transaction-service
+
+  datasource:
+    url: ${TRANSACTION_SERVICE_DB_URI}
+    username: ${DB_USER}
+    password: ${db_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.MySQLDialect
+
+# eureka set-up
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+    register-with-eureka: true
+    fetch-registry: true
+
+  instance:
+    prefer-ip-address: true
+
+# resilience4j configuration
+resilience4j:
+  circuitbreaker:
+    instances:
+      transferAmountBreaker: # CIRCUIT BEAKER NAME
+        registerHealthIndicator: true
+        eventConsumerBufferSize: 10
+        failureRateThreshold: 50
+        minimumNumberOfCalls: 5
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+        waitDurationInOpenState: 5s
+        slidingWindowSize: 10
+        slidingWindowType: COUNT_BASED
+
+# external api
+account:
+  service:
+    url : ${ACCOUNT_DETAILS_URL}
+
+

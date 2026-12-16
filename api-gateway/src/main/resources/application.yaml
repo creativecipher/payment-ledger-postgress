@@ -1,0 +1,48 @@
+server:
+  port: 8050
+
+spring:
+  application:
+    name: api-gateway
+
+  cloud:
+    gateway:
+      default-filters: # Applied automatically to ALL routes
+        - AuthenticationFilter # all route API are authenticated
+      routes:
+        # 1. Customer Service Route
+        - id: customer-service
+          uri: lb://CUSTOMER-SERVICE
+          predicates:
+            - Path=/customer/**,/customer-auth/**
+     #     filters: # customer-service all API are authenticated
+      #      - AuthenticationFilter # <!-- Must match class name (without GatewayFilterFactory suffix if used) -->
+
+        # 2. Account Service Route
+        - id: account-service
+          uri: lb://ACCOUNT-SERVICE
+          predicates:
+            - Path=/account/**, /bank/**
+     #     filters:
+      #      - AuthenticationFilter # Protected by Gateway
+
+        # 3. Transaction Service Route
+        - id: transaction-service
+          uri: lb://TRANSACTION-SERVICE
+          predicates:
+            - Path=/trans/**
+      #    filters:
+       #     - AuthenticationFilter # Protected by Gateway
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+    fetch-registry: true
+    register-with-eureka: true
+
+jwt:
+  secret: ${JWT_SECRET_KEY:5367566B59703373367639792F423F4528482B4D6251655468576D5A71347437}
+
+
+
