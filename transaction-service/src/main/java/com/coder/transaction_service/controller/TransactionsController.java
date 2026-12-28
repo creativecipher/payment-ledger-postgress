@@ -24,8 +24,9 @@ public class TransactionsController {
     // due to Infrastructure Failures (which require a circuit breaker fallback)
     // and Business Rules Failures (which must bubble up directly to the client as an error)
     @PostMapping("create-transaction")
-    ResponseEntity<ResponseVO<Transactions>> createTransaction(@RequestBody TransactionsRequest req){
-        return transactionsService.createTransaction(req);
+    ResponseEntity<ResponseVO<Transactions>> createTransaction(@RequestBody TransactionsRequest req,
+                                                                 @RequestHeader(value = "X-Auth-Customer-Id",required = false) Long customerId){
+        return transactionsService.createTransaction(req,customerId);
     }
 
 //    // fallbackMethod execution: when any service is down

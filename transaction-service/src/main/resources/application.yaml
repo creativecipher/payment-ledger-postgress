@@ -3,14 +3,19 @@ server:
   port: 8053
 
 spring:
+  # load .env whether the service is started from its own folder or from the project root
+  config:
+    import:
+      - "optional:file:./.env[.properties]"
+      - "optional:file:./transaction-service/.env[.properties]"
   application:
     name: transaction-service
 
   datasource:
     url: ${TRANSACTION_SERVICE_DB_URI}
     username: ${DB_USER}
-    password: ${db_PASSWORD}
-    driver-class-name: com.mysql.cj.jdbc.Driver
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
 
   jpa:
     hibernate:
@@ -19,7 +24,7 @@ spring:
     properties:
       hibernate:
         format_sql: true
-        dialect: org.hibernate.dialect.MySQLDialect
+        dialect: org.hibernate.dialect.PostgreSQLDialect
 
 # eureka set-up
 eureka:
@@ -45,6 +50,9 @@ resilience4j:
         waitDurationInOpenState: 5s
         slidingWindowSize: 10
         slidingWindowType: COUNT_BASED
+        # a refused transfer (HTTP 4xx) is not an outage, so it must not open the circuit breaker
+        ignoreExceptions:
+          - org.springframework.web.client.HttpClientErrorException
 
 # external api
 account:

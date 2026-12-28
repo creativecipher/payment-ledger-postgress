@@ -45,5 +45,6 @@ public class LedgerAudit {
     private BigDecimal balanceAfter;
 
     @Column(name = "ledger_audit_created_at",nullable = false,updatable = false)
+    @Builder.Default
     private LocalDateTime ledgerAuditCreatedAt=LocalDateTime.now();
 }

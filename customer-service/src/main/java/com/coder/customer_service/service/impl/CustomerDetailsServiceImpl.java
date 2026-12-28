@@ -43,7 +43,7 @@ public class CustomerDetailsServiceImpl implements CustomerDetailsService {
         customerDetails.setEmailId(reqDto.getEmailId());
         customerDetails =  customerDetailsRepository.save(customerDetails);
 
-        String token = generateTokenFromUsername(customerDetails.getEmailId());
+        String token = generateTokenFromUsername(customerDetails.getEmailId(),customerDetails.getCustomerId());
 
         CustomerRegistrationResponse res = new CustomerRegistrationResponse()
                 .setCustomerId(customerDetails.getCustomerId())
@@ -66,11 +66,11 @@ public class CustomerDetailsServiceImpl implements CustomerDetailsService {
                 || reqDto.getPassword()==null || reqDto.getPassword().trim().isEmpty()){
             throw new BadRequestException("Invalid Input fields");
         }
-        authenticateUser(reqDto.getEmailId(),reqDto.getPassword());
-        return generateTokenFromUsername(reqDto.getEmailId());
+        CustomerDetails customerDetails = authenticateUser(reqDto.getEmailId(),reqDto.getPassword());
+        return generateTokenFromUsername(customerDetails.getEmailId(),customerDetails.getCustomerId());
     }
 
-    private void authenticateUser(String emailId,String password){
+    private CustomerDetails authenticateUser(String emailId,String password){
             Optional<CustomerDetails> customerDetails = customerDetailsRepository.findByEmailId(emailId);
             if(customerDetails.isEmpty()){
                 throw new BadRequestException("Customer not Present!");
@@ -78,10 +78,11 @@ public class CustomerDetailsServiceImpl implements CustomerDetailsService {
             if(!passwordEncoder.matches(password, customerDetails.get().getPassword())){
                 throw new UnauthorizedException("Invalid Customer Credentials!");
             }
+            return customerDetails.get();
     }
 
-    private String generateTokenFromUsername(String username){
-        return jwtGeneratorUtil.generateTokenFromUserName(username);
+    private String generateTokenFromUsername(String username, Long customerId){
+        return jwtGeneratorUtil.generateTokenFromUserName(username,customerId);
     }
 
     @Override

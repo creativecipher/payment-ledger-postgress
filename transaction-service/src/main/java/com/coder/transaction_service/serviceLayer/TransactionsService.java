@@ -6,7 +6,7 @@ import com.coder.transaction_service.modelLayer.model.Transactions;
 import org.springframework.http.ResponseEntity;
 
 public interface TransactionsService {
-    ResponseEntity createTransaction(TransactionsRequest req);
+    ResponseEntity createTransaction(TransactionsRequest req, Long customerId);
 
     ResponseEntity<ResponseVO<Transactions>> findByTransCode(String transCode);
 }

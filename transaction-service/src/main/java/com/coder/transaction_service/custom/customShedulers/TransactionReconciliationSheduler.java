@@ -5,6 +5,7 @@ import com.coder.transaction_service.custom.exceptions.BadRequestException;
 import com.coder.transaction_service.custom.exceptions.RemoteInfrastructureException;
 import com.coder.transaction_service.custom.exceptions.TransactionFailedException;
 import com.coder.transaction_service.custom.gateways.AccountServiceGateway;
+import com.coder.transaction_service.custom.helper.TransactionInternalOps;
 import com.coder.transaction_service.dataLayer.TransactionsRepository;
 import com.coder.transaction_service.modelLayer.enums.TransactionStatus;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +30,8 @@ public class TransactionReconciliationSheduler {
 
     private final TransactionsRepository transactionsRepository;
     private final AccountServiceGateway accountServiceGateway;
+
+    private final TransactionInternalOps transactionInternalOps;
 
     //"30 * * * * *" -> means every single minute, exactly at the 30th second mark (e.g., 12:01:30, 12:02:30, 12:03:30).
     @Scheduled(cron = "*/30 * * * * *",zone="Asia/Kolkata")
@@ -61,13 +64,12 @@ public class TransactionReconciliationSheduler {
 
                     // Settle confirmed matches to SUCCESS via short, isolated write
                     if(!confirmedSuccessfulTransCodes.isEmpty()){
-
+                        transactionInternalOps.updateBatchToSuccess(confirmedSuccessfulTransCodes);
                     }
                     unClearifyStatusTransaction.removeAll(confirmedSuccessfulTransCodes);
 
                     if(!unClearifyStatusTransaction.isEmpty()){
-                        int updatedTransactionCount = transactionsRepository.updateTransactionStatus(unClearifyStatusTransaction,TransactionStatus.FAILED);
-                        log.info("{} recent transaction(s) were not found in Account-Service and marked as FAILED",updatedTransactionCount);
+                        transactionInternalOps.updateBatchToFailed(unClearifyStatusTransaction);
                     }else{
                         log.info("All recent pending transactions match perfectly with Account-Service processing history.");
                     }

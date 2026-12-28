@@ -13,11 +13,11 @@ public class RouteValidator {
     public static final List<String> openApiEndpints = List.of(
             "/customer/register-customer",
             "/customer-auth/login",
-            "/eureka",
-            "/account/create-account"
+            "/eureka"
     );
+    // the raw path must match exactly, otherwise an address that only contains a public path would skip the login check
     public Predicate<ServerHttpRequest> isSecured =
             request -> openApiEndpints
                     .stream()
-                    .noneMatch(uri -> request.getURI().getPath().contains(uri));
+                    .noneMatch(uri -> request.getURI().getRawPath().equals(uri));
 }

@@ -33,4 +33,13 @@ public class JwtUtil {
                 .getPayload()
                 .getSubject();
     }
+
+    public Long extractCustomerId(String token){
+        return Jwts.parser()
+                .verifyWith(getSignKey())
+                .build()
+                .parseSignedClaims(token)
+                .getPayload()
+                .get("customerId",Long.class);
+    }
 }

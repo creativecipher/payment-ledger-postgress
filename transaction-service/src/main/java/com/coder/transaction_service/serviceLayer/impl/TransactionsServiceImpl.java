@@ -15,11 +15,13 @@ import com.coder.transaction_service.modelLayer.model.Transactions;
 import com.coder.transaction_service.serviceLayer.TransactionsService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpClientErrorException;
 
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -43,7 +45,7 @@ public class TransactionsServiceImpl implements TransactionsService {
 
     private final TransactionInternalOps transactionInternalOps;
 
-    public ResponseEntity<ResponseVO<Transactions>> createTransaction(TransactionsRequest req) {
+    public ResponseEntity<ResponseVO<Transactions>> createTransaction(TransactionsRequest req, Long customerId) {
 
         TransactionType transactionType = transactionInternalOps.validateTransactionRequest(req);
 
@@ -78,7 +80,7 @@ public class TransactionsServiceImpl implements TransactionsService {
                 .transCode(transCode)
                 .build();
         try{
-            ResponseEntity<ResponseVO<Boolean>> response = accountServiceGateway.executeRemoteTransfer(amountTransferReqDto);
+            ResponseEntity<ResponseVO<Boolean>> response = accountServiceGateway.executeRemoteTransfer(amountTransferReqDto,customerId);
 
             if(response.getStatusCode().is2xxSuccessful() && response.getBody()!=null){
                 ResponseVO<Boolean> res = response.getBody();
@@ -116,7 +118,7 @@ public class TransactionsServiceImpl implements TransactionsService {
         }catch(HttpClientErrorException e){
             log.error("Client side exception (HTTP 4xx) from Account Service for transCode: {}", transCode, e);
             transaction = transactionInternalOps.finalizeLedgerRecord(transaction.getTrasId(),TransactionStatus.FAILED,"Account service rejected payload",HttpStatus.BAD_REQUEST);
-            throw new BadRequestException("Account service rejected request payload: " + e.getResponseBodyAsString());
+            throw new BadRequestException(extractRefusalReason(e));
         }catch (TransactionFailedException e) {
             throw e; // Re-throw business exceptions clean
         } catch (Exception e) {
@@ -149,6 +151,19 @@ public class TransactionsServiceImpl implements TransactionsService {
                     responseVO.setStatusCode(HttpStatus.NOT_FOUND.value());
                     return new ResponseEntity<>(responseVO,HttpStatus.NOT_FOUND);
                 });
+    }
+
+    // account-service sends its error as JSON, only the "message" part is meant for the customer
+    private String extractRefusalReason(HttpClientErrorException e){
+        try{
+            Map<String,Object> errorBody = e.getResponseBodyAs(new ParameterizedTypeReference<Map<String,Object>>() {});
+            if(errorBody!=null && errorBody.get("message")!=null){
+                return errorBody.get("message").toString();
+            }
+        }catch(Exception parseException){
+            log.warn("Could not read the refusal reason from Account Service response", parseException);
+        }
+        return "Transfer was refused by account service.";
     }
 
     private ResponseEntity<ResponseVO<Transactions>> handleIdempotentPlayback(Transactions existingTransaction){

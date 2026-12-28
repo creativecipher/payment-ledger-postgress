@@ -20,13 +20,15 @@ public class AccountController {
     private final AccountService accountService;
 
     @PostMapping("create-account")
-    public ResponseEntity<ResponseVO<?>> createAccount(@RequestBody AccountCreationRequest req){
-        return accountService.createAccount(req);
+    public ResponseEntity<ResponseVO<?>> createAccount(@RequestBody AccountCreationRequest req,
+                                                       @RequestHeader(value = "X-Auth-Customer-Id",required = false) Long customerId){
+        return accountService.createAccount(req,customerId);
     }
 
     @PostMapping("transfer-amount")
-    public ResponseEntity<ResponseVO<Boolean>> transferAmount(@RequestBody AmountTransferReqDto req){
-        return accountService.transferAmount(req);
+    public ResponseEntity<ResponseVO<Boolean>> transferAmount(@RequestBody AmountTransferReqDto req,
+                                                              @RequestHeader(value = "X-Auth-Customer-Id",required = false) Long customerId){
+        return accountService.transferAmount(req,customerId);
     }
 
 //    @GetMapping("verify-transfer/{transCode}")

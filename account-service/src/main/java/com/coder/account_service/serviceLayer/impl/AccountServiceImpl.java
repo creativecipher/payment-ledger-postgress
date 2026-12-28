@@ -2,6 +2,7 @@ package com.coder.account_service.serviceLayer.impl;
 
 import com.coder.account_service.custom.ResponseVO;
 import com.coder.account_service.custom.exceptions.BadRequestException;
+import com.coder.account_service.custom.exceptions.ForbiddenException;
 import com.coder.account_service.custom.exceptions.ResourceNotFoundException;
 import com.coder.account_service.entityLayer.CustomerServiceModel.CustomerDetails;
 import com.coder.account_service.entityLayer.enums.AccountStatus;
@@ -71,9 +72,18 @@ public class AccountServiceImpl implements AccountService {
 
 
     @Override
-    public ResponseEntity createAccount(AccountCreationRequest req) {
+    public ResponseEntity createAccount(AccountCreationRequest req, Long customerId) {
 
         if(req==null) throw new RuntimeException("Request Body Not Found");
+
+        // an account can only be opened by the logged-in customer, for themselves
+        if(customerId==null){
+            throw new ForbiddenException("Please log in again to open an account.");
+        }
+        if(!customerId.equals(req.getCustomerId())){
+            throw new ForbiddenException("You can only open an account for yourself.");
+        }
+
         CustomerDetails customerDetails = null;
 
 //        try {
@@ -176,7 +186,11 @@ public class AccountServiceImpl implements AccountService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public ResponseEntity<ResponseVO<Boolean>> transferAmount(AmountTransferReqDto req){
+    public ResponseEntity<ResponseVO<Boolean>> transferAmount(AmountTransferReqDto req, Long customerId){
+
+        if(customerId==null){
+            throw new ForbiddenException("Please log in again to transfer money.");
+        }
 
         validateTransferAmountRequest(req);
 
@@ -221,12 +235,17 @@ public class AccountServiceImpl implements AccountService {
         CustomerAccount fromCustomerAccount = firstId.equals(req.getFromAccount())? firstAccount.get() : secondAccount.get();
         CustomerAccount toCustomerAccount = secondId.equals(req.getToAccount())?secondAccount.get() : firstAccount.get();
 
+        // money can only be sent by the customer who owns the source account
+        if(!customerId.equals(fromCustomerAccount.getCustomerId())){
+            throw new ForbiddenException("You can only transfer money from your own account.");
+        }
+
         if(fromCustomerAccount.getAccountStatus() != AccountStatus.ACTIVE){
             throw new BadRequestException("Source account is not ACTIVE. Current Status: "+fromCustomerAccount.getAccountStatus());
         }
 
         if(toCustomerAccount.getAccountStatus() != AccountStatus.ACTIVE){
-            throw new BadRequestException("Destination account is not ACTIVE. Current Status: "+fromCustomerAccount.getAccountStatus());
+            throw new BadRequestException("Destination account is not ACTIVE.");
         }
 
         BigDecimal fromAccountBalance = fromCustomerAccount.getBalance();

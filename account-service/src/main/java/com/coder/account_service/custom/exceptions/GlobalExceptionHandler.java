@@ -19,7 +19,7 @@ public class GlobalExceptionHandler {
                 .error(HttpStatus.NOT_FOUND.getReasonPhrase())
                 // Security tip: Avoid exposing raw system error messages to clients
 //                .message("An unexpected error occurred: " + ex.getMessage())
-                .message("An unexpected resource not found error occurred." )
+                .message(ex.getMessage() != null ? ex.getMessage() : "An unexpected resource not found error occurred.")
                 .path(request.getDescription(false).replace("uri=",""))
                 .build();
         return new ResponseEntity<>(errorResponse,HttpStatus.NOT_FOUND);
@@ -33,10 +33,22 @@ public class GlobalExceptionHandler {
                 .error(HttpStatus.BAD_REQUEST.getReasonPhrase())
                 // Security tip: Avoid exposing raw system error messages to clients
 //                .message("An unexpected error occurred: " + ex.getMessage())
-                .message("An unexpected bad request error occurred." )
+                .message(ex.getMessage() != null ? ex.getMessage() : "An unexpected bad request error occurred.")
                 .path(request.getDescription(false).replace("uri=",""))
                 .build();
         return new ResponseEntity<>(errorResponse,HttpStatus.BAD_REQUEST);
+    }
+    @ExceptionHandler(ForbiddenException.class)
+    public ResponseEntity<ErrorResponse> handleForbiddenException(ForbiddenException ex, WebRequest request){
+        ErrorResponse errorResponse = ErrorResponse
+                .builder()
+                .timestamp(LocalDateTime.now())
+                .status(HttpStatus.FORBIDDEN.value())
+                .error(HttpStatus.FORBIDDEN.getReasonPhrase())
+                .message(ex.getMessage())
+                .path(request.getDescription(false).replace("uri=",""))
+                .build();
+        return new ResponseEntity<>(errorResponse,HttpStatus.FORBIDDEN);
     }
     @ExceptionHandler(TransactionFailedException.class)
     public ResponseEntity<ErrorResponse> handleTransactionFailedException(TransactionFailedException ex, WebRequest request){

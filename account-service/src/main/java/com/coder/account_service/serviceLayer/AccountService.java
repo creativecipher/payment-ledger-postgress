@@ -11,8 +11,8 @@ import java.util.Map;
 import java.util.Set;
 
 public interface AccountService {
-    public ResponseEntity createAccount(AccountCreationRequest req);
-    public ResponseEntity<ResponseVO<Boolean>> transferAmount(AmountTransferReqDto req);
+    public ResponseEntity createAccount(AccountCreationRequest req, Long customerId);
+    public ResponseEntity<ResponseVO<Boolean>> transferAmount(AmountTransferReqDto req, Long customerId);
 
  //   ResponseEntity<ResponseVO<Boolean>> verifyProcessedTransaction(String transCode);
     ResponseEntity<ResponseVO<Set<String>>> verifyProcessedTransactions(Set<String> transCode);

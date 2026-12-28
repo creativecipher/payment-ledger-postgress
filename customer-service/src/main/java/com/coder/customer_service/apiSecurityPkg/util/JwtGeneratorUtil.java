@@ -16,10 +16,10 @@ public class JwtGeneratorUtil {
     @Value("${jwt.secret}")
     private String secret;
 
-//    private String secret ="5367566B59703373367639792F423F4528482B4D6251655468576D5A71347437";
-
-    public String generateTokenFromUserName(String username){
+    public String generateTokenFromUserName(String username, Long customerId){
         Map<String,Object> claims = new HashMap<>();
+        // lets the other services know which customer is making the request
+        claims.put("customerId",customerId);
         return createToken(claims,username);
     }
 
