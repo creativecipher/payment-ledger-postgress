@@ -1,0 +1,138 @@
+<div class="stack">
+  <app-page-header heading="Dashboard">
+    @if (account(); as current) {
+      @if (accounts.accounts()!.length > 1) {
+        <select
+          #choice
+          class="form-select account-select"
+          aria-label="Account"
+          (change)="selectAccount(choice.value)"
+        >
+          @for (item of accounts.accounts(); track item.accountId) {
+            <option [value]="item.accountId" [selected]="item.accountId === current.accountId">
+              Account {{ item.accountId }} ({{ item.accountType | titlecase }})
+            </option>
+          }
+        </select>
+      }
+    }
+    <a class="btn btn-primary" routerLink="/payments/new"><app-icon name="pay" /> Make payment</a>
+  </app-page-header>
+
+  <section class="cards" aria-label="Account summary">
+    <div class="panel card-item">
+      <span class="soft">Available balance</span>
+      @if (account(); as current) {
+        <strong class="num">{{ current.balance | currency }}</strong>
+        <span class="soft">{{ current.accountId }} ({{ current.accountType | titlecase }})</span>
+      } @else if (accounts.loading()) {
+        <span class="missing" role="status">Loading…</span>
+      } @else if (accounts.error()) {
+        <span class="missing">Could not load</span>
+        <button type="button" class="btn btn-sm btn-quiet" (click)="accounts.load()">
+          Try again
+        </button>
+      } @else {
+        <span class="missing">No account yet</span>
+      }
+    </div>
+    <div class="panel card-item">
+      <span class="soft">Total credits</span>
+      @if (summary.data(); as totals) {
+        <strong class="num credit">{{ totals.totalCredits | currency }}</strong>
+      } @else {
+        <span class="missing">{{ summary.loading() ? 'Loading…' : 'Not available' }}</span>
+      }
+    </div>
+    <div class="panel card-item">
+      <span class="soft">Total debits</span>
+      @if (summary.data(); as totals) {
+        <strong class="num debit">{{ totals.totalDebits | currency }}</strong>
+      } @else {
+        <span class="missing">{{ summary.loading() ? 'Loading…' : 'Not available' }}</span>
+      }
+    </div>
+    <div class="panel card-item">
+      <span class="soft">Total transactions</span>
+      @if (summary.data(); as totals) {
+        <strong class="num">{{ totals.totalTransactions | number }}</strong>
+        <span class="soft">Successful only</span>
+      } @else {
+        <span class="missing">{{ summary.loading() ? 'Loading…' : 'Not available' }}</span>
+      }
+    </div>
+  </section>
+
+  @if (summary.error() || history.error() || statusCounts.error(); as message) {
+    <app-message-box tone="error">
+      Some of this page could not be loaded. {{ message }}
+      <button type="button" class="btn btn-sm btn-quiet" (click)="load()">Try again</button>
+    </app-message-box>
+  }
+
+  <div class="charts">
+    <section class="panel" aria-labelledby="monthly-heading">
+      <div class="panel__head">
+        <h2 id="monthly-heading">Monthly credits and debits</h2>
+        @if (account(); as current) {
+          <span class="soft">Account {{ current.accountId }}</span>
+        }
+      </div>
+      @if (monthlyChart(); as chart) {
+        <div class="panel__body">
+          <app-bar-chart
+            caption="Credits and debits by month"
+            [labels]="chart.labels"
+            [series]="chart.series"
+          />
+        </div>
+      } @else if (summary.loading() || accounts.loading()) {
+        <app-loading />
+      } @else {
+        <app-empty-state title="No monthly activity to show" />
+      }
+    </section>
+
+    <section class="panel" aria-labelledby="status-heading">
+      <div class="panel__head">
+        <h2 id="status-heading">Payment status</h2>
+        <span class="soft">All accounts</span>
+      </div>
+      @if (statusChart(); as chart) {
+        <div class="panel__body">
+          <app-bar-chart
+            caption="Transactions by status"
+            [labels]="chart.labels"
+            [series]="chart.series"
+            [horizontal]="true"
+            [height]="200"
+          />
+        </div>
+      } @else if (statusCounts.loading()) {
+        <app-loading />
+      } @else {
+        <app-empty-state title="Nothing to count yet" />
+      }
+    </section>
+  </div>
+
+  <section class="panel" aria-labelledby="recent-heading">
+    <div class="panel__head">
+      <h2 id="recent-heading">Recent transactions</h2>
+      <a routerLink="/transactions">View all</a>
+    </div>
+    @if (history.data()?.items; as rows) {
+      @if (rows.length) {
+        <app-transaction-table [rows]="rows" />
+      } @else {
+        <app-empty-state title="No transactions yet">
+          Payments you make or receive will be listed here.
+        </app-empty-state>
+      }
+    } @else if (history.loading()) {
+      <app-loading />
+    } @else {
+      <app-empty-state title="Not available" />
+    }
+  </section>
+</div>

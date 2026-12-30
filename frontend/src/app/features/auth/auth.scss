@@ -1,0 +1,14 @@
+:host {
+  display: grid;
+  gap: 1.25rem;
+}
+
+p {
+  margin: 0;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 1rem;
+}

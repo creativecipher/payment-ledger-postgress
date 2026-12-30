@@ -1,0 +1,202 @@
+<div class="stack page">
+  <app-page-header heading="Make payment" intro="Send money from one of your accounts." />
+
+  @if (flow.attempt(); as attempt) {
+    <section class="panel panel__body result" aria-live="polite">
+      @if (flow.busy()) {
+        <app-loading label="Waiting for the bank’s answer. Please do not pay again…" />
+      } @else if (flow.outcome(); as outcome) {
+        @switch (outcome.kind) {
+          @case ('success') {
+            <app-message-box tone="success">
+              <strong>Payment successful.</strong> The bank confirmed that the money has moved.
+            </app-message-box>
+          }
+          @case ('failed') {
+            <app-message-box tone="error">
+              <strong>Payment failed.</strong> {{ outcome.reason }}
+            </app-message-box>
+          }
+          @case ('pending') {
+            <app-message-box tone="warning">
+              <strong>Payment pending.</strong> The bank has your payment but has not confirmed the
+              result. This usually settles within a minute. Do not pay again until you know.
+            </app-message-box>
+          }
+          @case ('notRecorded') {
+            <app-message-box tone="warning">
+              <strong>The bank has no record of this payment.</strong> You can send it again with
+              the same reference. The bank pays one reference only once.
+            </app-message-box>
+          }
+          @case ('mismatch') {
+            <app-message-box tone="error">
+              <strong>This payment was not sent.</strong> Its reference already belongs to a payment
+              of {{ outcome.transaction.amount | currency }} to account
+              {{ outcome.transaction.toAccount }}. Start a new payment.
+            </app-message-box>
+          }
+          @case ('unknown') {
+            <app-message-box tone="warning">
+              <strong>We do not know the result yet.</strong> {{ outcome.reason }} Your payment may
+              have gone through, so check its status before paying again.
+            </app-message-box>
+          }
+        }
+      }
+
+      <dl class="details">
+        <dt>Amount</dt>
+        <dd class="num amount">{{ attempt.amount | currency }}</dd>
+        <dt>Sender account</dt>
+        <dd class="num">{{ attempt.fromAccount }}</dd>
+        <dt>Receiver account</dt>
+        <dd class="num">{{ attempt.toAccount }}</dd>
+        <dt>Transaction reference</dt>
+        <dd class="break">{{ attempt.transCode }}</dd>
+      </dl>
+
+      @if (!flow.busy() && flow.outcome(); as outcome) {
+        <div class="actions">
+          @switch (outcome.kind) {
+            @case ('success') {
+              <button type="button" class="btn btn-primary" (click)="startNew()">
+                New payment
+              </button>
+              <a class="btn btn-quiet" [routerLink]="['/transactions', attempt.transCode]">
+                View details
+              </a>
+            }
+            @case ('failed') {
+              <button type="button" class="btn btn-primary" (click)="edit()">
+                Change the details
+              </button>
+              @if (outcome.transaction) {
+                <a class="btn btn-quiet" [routerLink]="['/transactions', attempt.transCode]">
+                  View details
+                </a>
+              }
+            }
+            @case ('mismatch') {
+              <button type="button" class="btn btn-primary" (click)="edit()">
+                Start a new payment
+              </button>
+            }
+            @case ('notRecorded') {
+              <button type="button" class="btn btn-primary" (click)="flow.sendAgain()">
+                Send again
+              </button>
+              <button type="button" class="btn btn-quiet" (click)="flow.checkStatus()">
+                <app-icon name="refresh" /> Check status
+              </button>
+              <button type="button" class="btn btn-quiet" (click)="edit()">
+                Change the details
+              </button>
+            }
+            @default {
+              <button type="button" class="btn btn-primary" (click)="flow.checkStatus()">
+                <app-icon name="refresh" /> Check status
+              </button>
+            }
+          }
+        </div>
+      }
+    </section>
+  } @else {
+    <form class="panel panel__body stack" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <div>
+        <label class="form-label" for="from">Sender account</label>
+        <select id="from" class="form-select num" formControlName="fromAccount">
+          <option value="">
+            {{
+              accounts.loading() && !accounts.accounts()
+                ? 'Loading your accounts…'
+                : 'Choose an account'
+            }}
+          </option>
+          @for (item of accounts.accounts(); track item.accountId) {
+            <option [value]="item.accountId" [disabled]="item.accountStatus !== 'ACTIVE'">
+              {{ item.accountId }} ({{ item.accountType | titlecase }}),
+              {{ item.accountStatus === 'ACTIVE' ? (item.balance | currency) : 'not active' }}
+            </option>
+          }
+        </select>
+        <app-field-error [control]="form.controls.fromAccount" [messages]="accountMessages.from" />
+        @if (accounts.error(); as text) {
+          <p class="problem" role="alert">
+            Your accounts could not be loaded. {{ text }}
+            <button type="button" class="btn btn-sm btn-quiet" (click)="accounts.load()">
+              Try again
+            </button>
+          </p>
+        } @else if (accounts.accounts()?.length === 0) {
+          <p class="help">You have no account yet, so there is nothing to pay from.</p>
+        }
+      </div>
+      <div>
+        <label class="form-label" for="to">Receiver account</label>
+        <input
+          id="to"
+          class="form-control num"
+          formControlName="toAccount"
+          inputmode="numeric"
+          autocomplete="off"
+        />
+        <app-field-error [control]="form.controls.toAccount" [messages]="accountMessages.to" />
+        @if (sameAccount()) {
+          <p class="problem" role="alert">The sender and receiver must be different accounts.</p>
+        }
+      </div>
+      <div>
+        <label class="form-label" for="amount">Amount ({{ currency }})</label>
+        <input
+          id="amount"
+          class="form-control num"
+          formControlName="amount"
+          inputmode="decimal"
+          autocomplete="off"
+        />
+        <app-field-error [control]="form.controls.amount" [messages]="amountMessages" />
+      </div>
+      <div>
+        <label class="form-label" for="description">Description (optional)</label>
+        <input
+          id="description"
+          class="form-control"
+          formControlName="description"
+          aria-describedby="description-help"
+        />
+        <p id="description-help" class="help">
+          Not available yet: the backend has no field to store a description.
+        </p>
+      </div>
+      <div><button type="submit" class="btn btn-primary">Review payment</button></div>
+    </form>
+  }
+</div>
+
+<app-confirm-dialog
+  heading="Confirm payment"
+  confirmLabel="Pay now"
+  [open]="review() !== null"
+  (confirmed)="confirm()"
+  (cancelled)="review.set(null)"
+>
+  @if (review(); as details) {
+    <dl class="details">
+      <dt>Amount</dt>
+      <dd class="num amount">{{ details.amount | currency }}</dd>
+      <dt>Sender account</dt>
+      <dd class="num">{{ details.fromAccount }}</dd>
+      <dt>Receiver account</dt>
+      <dd class="num">{{ details.toAccount }}</dd>
+    </dl>
+    @if (similar(); as earlier) {
+      <app-message-box tone="warning">
+        You already sent the same amount to this account on
+        {{ earlier.transCreatedAt | date: 'd MMM y, HH:mm' }}. Continue only if you want to pay
+        twice.
+      </app-message-box>
+    }
+  }
+</app-confirm-dialog>

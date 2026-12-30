@@ -1,0 +1,89 @@
+<a class="skip" href="#content" (click)="$event.preventDefault(); content.focus()"
+  >Skip to content</a
+>
+
+<header>
+  <button
+    type="button"
+    class="icon-button nav-toggle"
+    [attr.aria-expanded]="navOpen()"
+    aria-controls="navigation"
+    aria-label="Navigation"
+    (click)="navOpen.set(!navOpen())"
+  >
+    <app-icon [name]="navOpen() ? 'close' : 'menu'" />
+  </button>
+
+  <a class="brand" routerLink="/dashboard">
+    <img src="favicon.svg" alt="" width="28" height="28" /> Payment Ledger
+  </a>
+
+  <div class="menu">
+    <button
+      type="button"
+      class="icon-button"
+      [attr.aria-expanded]="openMenu() === 'notifications'"
+      [attr.aria-label]="'Notifications, ' + unsettled().length + ' waiting'"
+      (click)="toggle('notifications')"
+    >
+      <app-icon name="bell" />
+      @if (unsettled().length) {
+        <span class="count" aria-hidden="true">{{ unsettled().length }}</span>
+      }
+    </button>
+    @if (openMenu() === 'notifications') {
+      <div class="menu__panel">
+        <h2>Notifications</h2>
+        @for (item of unsettled(); track item.transCode) {
+          <a class="menu__item" [routerLink]="['/transactions', item.transCode]">
+            Payment {{ item.trasId }} to account {{ item.toAccount }} is waiting for the bank to
+            confirm it.
+          </a>
+        } @empty {
+          <p class="soft">No payments are waiting for confirmation.</p>
+        }
+      </div>
+    }
+  </div>
+
+  <div class="menu">
+    <button
+      type="button"
+      class="user"
+      [attr.aria-expanded]="openMenu() === 'profile'"
+      (click)="toggle('profile')"
+    >
+      <app-icon name="profile" />
+      <span class="user__name">{{ name() }}</span>
+    </button>
+    @if (openMenu() === 'profile') {
+      <div class="menu__panel">
+        <p class="break soft">{{ email() }}</p>
+        <a class="menu__item" routerLink="/profile"><app-icon name="profile" /> Profile</a>
+        <button type="button" class="menu__item" (click)="logout()">
+          <app-icon name="logout" /> Logout
+        </button>
+      </div>
+    }
+  </div>
+</header>
+
+@if (navOpen() || openMenu()) {
+  <div class="backdrop" [class.backdrop--dim]="navOpen()" (click)="closeMenus()"></div>
+}
+
+<nav id="navigation" aria-label="Main" [class.open]="navOpen()">
+  @for (link of links; track link.path) {
+    <a
+      [routerLink]="link.path"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+      (click)="closeMenus()"
+    >
+      <app-icon [name]="link.icon" /> {{ link.label }}
+    </a>
+  }
+  <button type="button" (click)="logout()"><app-icon name="logout" /> Logout</button>
+</nav>
+
+<main id="content" #content tabindex="-1"><router-outlet /></main>

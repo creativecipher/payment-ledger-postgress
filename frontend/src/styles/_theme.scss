@@ -1,0 +1,273 @@
+@font-face {
+  font-family: 'bootstrap-icons';
+  font-display: block;
+  src: url('bootstrap-icons/font/fonts/bootstrap-icons.woff2') format('woff2');
+}
+
+:root {
+  --ink: #1b2733;
+  --ink-soft: #566472;
+  --line: #dde3e9;
+  --surface: #fff;
+  --nav: #14263b;
+  --nav-ink: #c3d0de;
+  --brand: #1d5b8f;
+  --brand-soft: #e8f1f8;
+  --credit: #0f7a3a;
+  --credit-soft: #e5f4ea;
+  --debit: #b3282d;
+  --debit-soft: #fbeaea;
+  --waiting: #8a5a00;
+  --waiting-soft: #fdf3dc;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+}
+
+h1 {
+  font-size: 1.5rem;
+  margin: 0;
+}
+
+h2 {
+  font-size: 1.05rem;
+  margin: 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.soft {
+  color: var(--ink-soft);
+}
+
+.credit {
+  color: var(--credit);
+}
+
+.debit {
+  color: var(--debit);
+}
+
+.break {
+  overflow-wrap: anywhere;
+}
+
+.panel {
+  overflow: clip;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.625rem;
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  &__body {
+    padding: 1.25rem;
+  }
+}
+
+.stack {
+  display: grid;
+  // minmax(0, …) lets wide tables scroll inside their panel instead of widening the page
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-weight: 500;
+}
+
+.btn-quiet {
+  --bs-btn-color: var(--ink);
+  --bs-btn-border-color: #b9c4cf;
+  --bs-btn-hover-bg: #eef2f5;
+  --bs-btn-hover-border-color: #98a6b4;
+  --bs-btn-active-bg: #e3e9ee;
+  --bs-btn-disabled-color: var(--ink-soft);
+  --bs-btn-disabled-border-color: var(--line);
+}
+
+.details {
+  display: grid;
+  grid-template-columns: minmax(9rem, 13rem) minmax(0, 1fr);
+  margin: 0;
+
+  dt,
+  dd {
+    margin: 0;
+    padding: 0.7rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  dt {
+    font-weight: 400;
+    color: var(--ink-soft);
+  }
+
+  > :nth-last-child(-n + 2) {
+    border-bottom: 0;
+  }
+
+  @media (max-width: 480px) {
+    grid-template-columns: minmax(0, 1fr);
+
+    dt {
+      border-bottom: 0;
+      padding-bottom: 0;
+    }
+
+    dd {
+      padding-top: 0.15rem;
+    }
+
+    > :nth-last-child(2) {
+      border-bottom: 0;
+    }
+  }
+}
+
+// Tables turn into one card per row when their own box is narrow, whatever the screen size.
+// Each cell carries its heading in data-label.
+.table-box {
+  display: block;
+  position: relative;
+  overflow-x: auto;
+  container-type: inline-size;
+}
+
+.data-table {
+  width: 100%;
+  margin: 0;
+
+  th,
+  td {
+    padding: 0.75rem;
+    text-align: left;
+    vertical-align: middle;
+    border-bottom: 1px solid var(--line);
+  }
+
+  th {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--ink-soft);
+    white-space: nowrap;
+    background: #f9fafb;
+  }
+
+  tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .end {
+    text-align: right;
+  }
+
+  th:first-child,
+  td:first-child {
+    padding-left: 1.25rem;
+  }
+
+  @container (max-width: 53rem) {
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    tbody tr {
+      display: block;
+      padding: 0.75rem 1.25rem;
+      border-bottom: 1px solid var(--line);
+
+      &:last-child {
+        border-bottom: 0;
+      }
+    }
+
+    tbody td:first-child,
+    tbody td,
+    tbody td.end {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.3rem 0;
+      border: 0;
+      text-align: right;
+
+      &::before {
+        content: attr(data-label);
+        color: var(--ink-soft);
+        text-align: left;
+        white-space: nowrap;
+      }
+    }
+
+    // In the cards, "Credit" without a value only takes up space.
+    tbody td.blank {
+      display: none;
+    }
+
+    tbody td[colspan] {
+      display: block;
+      text-align: left;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition: none !important;
+  }
+}
+
+/* The filter form above a table */
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 0.9rem 1rem;
+  padding: 1.1rem 1.25rem;
+  border-bottom: 1px solid var(--line);
+
+  label {
+    margin-bottom: 0.25rem;
+    font-size: 0.875rem;
+    color: var(--ink-soft);
+  }
+
+  .wide {
+    grid-column: span 2;
+  }
+
+  .reset {
+    align-self: end;
+  }
+
+  @media (max-width: 575.98px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

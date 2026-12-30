@@ -1,0 +1,97 @@
+<div class="stack">
+  <app-page-header
+    heading="Ledger"
+    intro="Every debit and credit on your account, with the balance after each one."
+  />
+  <section class="panel" aria-label="Ledger entries">
+    @if (accountId() !== null) {
+      <form class="filters" [formGroup]="filters" aria-label="Filters">
+        <div>
+          <label for="account">Account</label>
+          <select
+            #choice
+            id="account"
+            class="form-select form-select-sm"
+            (change)="selectAccount(choice.value)"
+          >
+            @for (item of accounts.accounts(); track item.accountId) {
+              <option [value]="item.accountId" [selected]="item.accountId === accountId()">
+                {{ item.accountId }} ({{ item.accountType | titlecase }})
+              </option>
+            }
+          </select>
+        </div>
+        <div>
+          <label for="entry-type">Credit or debit</label>
+          <select id="entry-type" class="form-select form-select-sm" formControlName="entryType">
+            <option value="">All</option>
+            <option value="CREDIT">Credit</option>
+            <option value="DEBIT">Debit</option>
+          </select>
+        </div>
+        <div>
+          <label for="from-date">From date</label>
+          <input
+            id="from-date"
+            type="date"
+            class="form-control form-control-sm"
+            formControlName="fromDate"
+          />
+        </div>
+        <div>
+          <label for="to-date">To date</label>
+          <input
+            id="to-date"
+            type="date"
+            class="form-control form-control-sm"
+            formControlName="toDate"
+          />
+        </div>
+        <div class="reset">
+          <button type="button" class="btn btn-sm btn-quiet" (click)="filters.reset()">
+            Reset filters
+          </button>
+        </div>
+      </form>
+    }
+
+    @if (accounts.error() || entries.error(); as message) {
+      <div class="panel__body">
+        <app-message-box tone="error">
+          {{ message }}
+          <button
+            type="button"
+            class="btn btn-sm btn-quiet"
+            (click)="accounts.error() ? accounts.load() : load({})"
+          >
+            Try again
+          </button>
+        </app-message-box>
+      </div>
+    } @else if (entries.data(); as page) {
+      @if (page.total) {
+        <app-ledger-table [entries]="page.items" [attr.aria-busy]="entries.loading()" />
+        <app-pager
+          [page]="page"
+          [size]="query().size"
+          (pageChange)="load({ page: $event })"
+          (sizeChange)="load({ size: $event, page: 1 })"
+        />
+      } @else if (hasFilters()) {
+        <app-empty-state icon="search" title="No entries match these filters">
+          Change or reset the filters to see more.
+        </app-empty-state>
+      } @else {
+        <app-empty-state title="No ledger entries yet">
+          Money that goes in or out of this account will be listed here.
+        </app-empty-state>
+      }
+    } @else if (accounts.accounts()?.length === 0) {
+      <app-empty-state title="No account yet">
+        The ledger starts when the bank opens an account for you.
+      </app-empty-state>
+    } @else {
+      <app-loading label="Loading the ledger…" />
+    }
+  </section>
+</div>

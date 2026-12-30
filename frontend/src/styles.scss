@@ -1,0 +1,38 @@
+@use '@fontsource/ibm-plex-sans/latin-400.css';
+@use '@fontsource/ibm-plex-sans/latin-500.css';
+@use '@fontsource/ibm-plex-sans/latin-600.css';
+
+// Bootstrap, only the parts this app uses
+$primary: #1d5b8f;
+$success: #0f7a3a;
+$danger: #b3282d;
+$body-bg: #f4f6f8;
+$body-color: #1b2733;
+$border-color: #dde3e9;
+$border-radius: 0.5rem;
+$font-family-sans-serif: 'IBM Plex Sans', system-ui, sans-serif;
+$font-size-base: 0.9375rem;
+$headings-font-weight: 600;
+$input-bg: #fff;
+$input-border-color: #b9c4cf;
+$form-feedback-font-size: 0.85rem;
+$link-decoration: none;
+$link-hover-decoration: underline;
+$enable-smooth-scroll: false;
+
+@import 'bootstrap/scss/functions';
+@import 'bootstrap/scss/variables';
+@import 'bootstrap/scss/variables-dark';
+@import 'bootstrap/scss/maps';
+@import 'bootstrap/scss/mixins';
+@import 'bootstrap/scss/root';
+@import 'bootstrap/scss/reboot';
+@import 'bootstrap/scss/containers';
+@import 'bootstrap/scss/grid';
+@import 'bootstrap/scss/tables';
+@import 'bootstrap/scss/forms';
+@import 'bootstrap/scss/buttons';
+@import 'bootstrap/scss/spinners';
+@import 'bootstrap/scss/helpers/visually-hidden';
+
+@import 'styles/theme';

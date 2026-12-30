@@ -1,0 +1,118 @@
+<div class="stack">
+  <app-page-header heading="Transaction history" />
+
+  <section class="panel" aria-label="Transactions">
+    <form class="filters" [formGroup]="filters" aria-label="Filters">
+      <div class="wide">
+        <label for="search">Transaction ID or reference</label>
+        <input
+          id="search"
+          type="search"
+          class="form-control form-control-sm"
+          formControlName="search"
+        />
+      </div>
+      <div>
+        <label for="from-date">From date</label>
+        <input
+          id="from-date"
+          type="date"
+          class="form-control form-control-sm"
+          formControlName="fromDate"
+        />
+      </div>
+      <div>
+        <label for="to-date">To date</label>
+        <input
+          id="to-date"
+          type="date"
+          class="form-control form-control-sm"
+          formControlName="toDate"
+        />
+      </div>
+      <div>
+        <label for="status">Status</label>
+        <select id="status" class="form-select form-select-sm" formControlName="status">
+          <option value="">All</option>
+          <option value="SUCCESS">Success</option>
+          <option value="FAILED">Failed</option>
+          <option value="SUSPENDED">Pending</option>
+          <option value="INITIALED">Initialized</option>
+        </select>
+      </div>
+      <div>
+        <label for="direction">Credit or debit</label>
+        <select id="direction" class="form-select form-select-sm" formControlName="direction">
+          <option value="">All</option>
+          <option value="CREDIT">Credit</option>
+          <option value="DEBIT">Debit</option>
+          <option value="INTERNAL">Between own accounts</option>
+        </select>
+      </div>
+      <div>
+        <label for="min-amount">Minimum amount</label>
+        <input
+          id="min-amount"
+          type="number"
+          min="0"
+          step="0.01"
+          class="form-control form-control-sm"
+          formControlName="minAmount"
+        />
+      </div>
+      <div>
+        <label for="max-amount">Maximum amount</label>
+        <input
+          id="max-amount"
+          type="number"
+          min="0"
+          step="0.01"
+          class="form-control form-control-sm"
+          formControlName="maxAmount"
+        />
+      </div>
+      <div class="reset">
+        <button type="button" class="btn btn-sm btn-quiet" (click)="filters.reset()">
+          Reset filters
+        </button>
+      </div>
+    </form>
+
+    @if (history.error(); as message) {
+      <div class="panel__body">
+        <app-message-box tone="error">
+          {{ message }}
+          <button type="button" class="btn btn-sm btn-quiet" (click)="load({})">Try again</button>
+        </app-message-box>
+      </div>
+    } @else if (history.data(); as page) {
+      @if (page.total) {
+        <app-transaction-table
+          lastColumn="description"
+          [rows]="page.items"
+          [sortable]="true"
+          [sortBy]="query().sortBy"
+          [sortDirection]="query().sortDirection"
+          [attr.aria-busy]="history.loading()"
+          (sort)="sort($event)"
+        />
+        <app-pager
+          [page]="page"
+          [size]="query().size"
+          (pageChange)="load({ page: $event })"
+          (sizeChange)="load({ size: $event, page: 1 })"
+        />
+      } @else if (hasFilters()) {
+        <app-empty-state icon="search" title="No transactions match these filters">
+          Change or reset the filters to see more.
+        </app-empty-state>
+      } @else {
+        <app-empty-state title="No transactions yet">
+          <a routerLink="/payments/new">Make your first payment</a>.
+        </app-empty-state>
+      }
+    } @else {
+      <app-loading label="Loading your transactions…" />
+    }
+  </section>
+</div>
