@@ -7,3 +7,9 @@
 /account-service/.env
 /customer-service/.env
 /transaction-service/.env
+
+
+# Environment variables for microservices
+.env
+**/.env
+**/.env.*
