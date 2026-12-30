@@ -19,7 +19,6 @@ import com.coder.account_service.repository.BankRepository;
 import com.coder.account_service.repository.LedgerAuditRepository;
 import com.coder.account_service.repository.ProcessedTransactionRepository;
 import com.coder.account_service.serviceLayer.AccountService;
-//import io.github.cdimascio.dotenv.Dotenv;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -53,18 +52,6 @@ public class AccountServiceImpl implements AccountService {
 
     private final Logger logger = LoggerFactory.getLogger(AccountServiceImpl.class);
 
-    // @Value cannot inject into static field
-    // Spring Dependency Injection container injects values into instance fields when instantiating the bean component
-    // Static fields belong to the class object itself rather than a specific bean instance managed by Spring
-
-    // fetch the details from .env file
-//    private final Dotenv dotenv = Dotenv.load();
-//
-//
-//    private String CUSTOMER_DETAILS_URL  = dotenv.get("CUSTOMER_DETAILS_URL");
-//
-//    private BigDecimal MAX_LIMIT_TRANSFER = BigDecimal.valueOf(Long.parseLong(dotenv.get("MAX_LIMIT_TRANSFER")));
-
     @Value("${CUSTOMER_DETAILS_URL}")
     private String CUSTOMER_DETAILS_URL ;// = dotenv.get("CUSTOMER_DETAILS_URL");
 
@@ -91,38 +78,6 @@ public class AccountServiceImpl implements AccountService {
 
         CustomerDetails customerDetails = null;
 
-//        try {
-//            // The below line of code can throw java.lang.ClassCastException
-//            ResponseEntity response = restTemplate.getForEntity(
-//                    CUSTOMER_DETAILS_URL+req.getCustomerId(),
-//                    ResponseEntity.class
-//            );
-//            if(response.getStatusCode().is2xxSuccessful()){
-//                ResponseVO res = (ResponseVO) response.getBody();
-//                if(res.getStatusCode()== HttpStatus.OK.value()){
-//                    customerDetails = (CustomerDetails) res.getResult();
-//                }else{
-//                    logger.error("Error occur while fetching customer details as "+res.getMsg());
-//                    ResponseVO responseVO = new ResponseVO();
-//                    responseVO.setStatusCode(HttpStatus.NOT_FOUND.value());
-//                    responseVO.setMsg("Error occur while fetching customer details as "+res.getMsg());
-//                    return new ResponseEntity<>(responseVO,HttpStatus.NOT_FOUND);
-//                }
-//            }else{
-//                logger.error("Error occur while fetching customer details with status code as "+response.getStatusCode());
-//                ResponseVO responseVO = new ResponseVO();
-//                responseVO.setStatusCode(response.getStatusCode().value());
-//                responseVO.setMsg("Error occur while fetching customer details with status code as "+response.getStatusCode());
-//                return new ResponseEntity<>(responseVO,HttpStatus.NOT_FOUND);
-//            }
-//        }catch (Exception e){
-//            logger.error("Error occur while fetching customer details with status code as "+e.getMessage());
-//            ResponseVO responseVO = new ResponseVO();
-//            responseVO.setStatusCode(HttpStatus.INTERNAL_SERVER_ERROR.value());
-//            responseVO.setMsg("Error occur while fetching customer details as "+e.getMessage());
-//            return new ResponseEntity<>(responseVO,HttpStatus.INTERNAL_SERVER_ERROR);
-//        }
-        // To avoid the the issues with above approach and to make it industry-standard use ParameterizedTypeReference
         try{
             // 1. Use exchange() with ParameterizedTypeRefence to preserve the <CustomerDetails> generic type
             ResponseEntity<ResponseVO<CustomerDetails>> response = restTemplate.exchange(
@@ -314,22 +269,6 @@ public class AccountServiceImpl implements AccountService {
         return new ResponseEntity<>(res,HttpStatus.OK);
     }
 
-//    @Override
-//    public ResponseEntity<ResponseVO<Boolean>> verifyProcessedTransaction(String transCode) {
-//
-//        Boolean exists = processedTransactionRepository.existsByTransCode(transCode);
-//
-//        logger.info("ProcessedTransaction present | transCode={} | exists={}",transCode,exists);
-//
-//        ResponseVO<Boolean> res = new ResponseVO<>();
-//        res.setStatusCode(HttpStatus.OK.value());
-//        res.setMsg(exists?
-//                "Processed Transaction present in account-service."
-//                : "Processed Transaction not present in account-service.");
-//        res.setResult(exists);
-//        return new ResponseEntity<>(res,HttpStatus.OK);
-//    }
-
     @Override
     public ResponseEntity<ResponseVO<Set<String>>> verifyProcessedTransactions(Set<String> transCodes) {
         if(transCodes==null || transCodes.isEmpty()){
@@ -405,37 +344,9 @@ public class AccountServiceImpl implements AccountService {
         if (req.getAmount().stripTrailingZeros().scale() > 2) {
             throw new BadRequestException("Transfer amount can have at most 2 decimal places.");
         }
-//        if (req.getAmount().compareTo(BigDecimal.valueOf(50000d)) > 0) {
-//            throw new BadRequestException("Transfer amount limit exceed!");
-//        }
         if (req.getAmount().compareTo(MAX_LIMIT_TRANSFER) > 0) {
             throw new BadRequestException("Transfer amount limit exceed!");
         }
     }
 
-//    private ResponseEntity<ResponseVO<Transactions>> verifyTransactionExist(Transactions existingTransaction){
-//        ResponseVO<Transactions> responseVO = new ResponseVO<>();
-//        switch(existingTransaction.getTransStatus()){
-//            case SUCCESS :
-//                responseVO.setStatusCode(HttpStatus.CREATED.value());
-//                responseVO.setMsg("Amount is transfer successfully! (Replayed Entry)");
-//                responseVO.setResult(existingTransaction);
-//                return new ResponseEntity<>(responseVO,HttpStatus.CREATED);
-//
-//            case FAILED:
-//                responseVO.setStatusCode(HttpStatus.INTERNAL_SERVER_ERROR.value());
-//                responseVO.setMsg("Amount is failed to transfer! (Replayed Entry)");
-//                responseVO.setResult(existingTransaction);
-//                return new ResponseEntity<>(responseVO,HttpStatus.INTERNAL_SERVER_ERROR);
-//
-//            case SUSPENDED:
-//                responseVO.setStatusCode(HttpStatus.ACCEPTED.value());
-//                responseVO.setMsg("Transaction status is uncertain due to a network or server error. It will be reconciled shortly. (Replayed Entry)");
-//                responseVO.setResult(existingTransaction);
-//                return new ResponseEntity<>(responseVO,HttpStatus.ACCEPTED);
-//
-//            case INITIALED:
-//            default: throw new BadRequestException("A request processing loop is already active for transaction reference: " + existingTransaction.getTransCode());
-//        }
-//    }
 }
