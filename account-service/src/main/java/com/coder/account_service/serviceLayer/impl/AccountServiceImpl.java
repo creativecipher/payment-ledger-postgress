@@ -13,6 +13,7 @@ import com.coder.account_service.entityLayer.model.LedgerAudit;
 import com.coder.account_service.entityLayer.model.ProcessedTransaction;
 import com.coder.account_service.dto.reqDto.AccountCreationRequest;
 import com.coder.account_service.dto.reqDto.AmountTransferReqDto;
+import com.coder.account_service.dto.resDto.AccountResponse;
 import com.coder.account_service.repository.AccountRepository;
 import com.coder.account_service.repository.BankRepository;
 import com.coder.account_service.repository.LedgerAuditRepository;
@@ -24,7 +25,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -35,6 +35,7 @@ import org.springframework.web.client.RestTemplate;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -69,6 +70,10 @@ public class AccountServiceImpl implements AccountService {
 
     @Value("${MAX_LIMIT_TRANSFER}")
     private BigDecimal MAX_LIMIT_TRANSFER ;//= BigDecimal.valueOf(Long.parseLong(dotenv.get("MAX_LIMIT_TRANSFER")));
+
+    // balance of every new account, 0 unless OPENING_BALANCE is set
+    @Value("${OPENING_BALANCE:0}")
+    private BigDecimal OPENING_BALANCE;
 
 
     @Override
@@ -160,9 +165,7 @@ public class AccountServiceImpl implements AccountService {
 
         customerAccount.setAccountType(req.getAccountType());
 
-        if(req.getBalance().compareTo(BigDecimal.ZERO)<0) throw new BadRequestException("Invalid Balance value!");
-
-        customerAccount.setBalance(req.getBalance());
+        customerAccount.setBalance(OPENING_BALANCE);
 
         // set initial status as active
         customerAccount.setAccountStatus(AccountStatus.ACTIVE);
@@ -175,6 +178,32 @@ public class AccountServiceImpl implements AccountService {
         res.setMsg("Customer Account added successfully! with id "+customerAccount.getAccountId());
         res.setResult(req);
         return new ResponseEntity<>(res,HttpStatus.CREATED);
+    }
+
+    @Override
+    public ResponseEntity<ResponseVO<List<AccountResponse>>> getMyAccounts(Long customerId) {
+
+        if(customerId==null){
+            throw new ForbiddenException("Please log in again to see your accounts.");
+        }
+
+        List<AccountResponse> accounts = accountRepository.findByCustomerIdOrderByAccountId(customerId)
+                .stream()
+                .map(account -> AccountResponse
+                        .builder()
+                        .accountId(account.getAccountId())
+                        .accountType(account.getAccountType())
+                        .accountStatus(account.getAccountStatus())
+                        .balance(account.getBalance())
+                        .bankName(account.getBankDetails().getBankName())
+                        .build())
+                .toList();
+
+        ResponseVO<List<AccountResponse>> res = new ResponseVO<>();
+        res.setStatusCode(HttpStatus.OK.value());
+        res.setMsg("Accounts found: "+accounts.size());
+        res.setResult(accounts);
+        return new ResponseEntity<>(res,HttpStatus.OK);
     }
 
 //    private CustomerAccount getById(Long accId){
@@ -194,25 +223,13 @@ public class AccountServiceImpl implements AccountService {
 
         validateTransferAmountRequest(req);
 
-        ProcessedTransaction processedTransaction = new ProcessedTransaction();
-        processedTransaction.setFromAccount(req.getFromAccount());
-        processedTransaction.setToAccount(req.getToAccount());
-        processedTransaction.setTransCode(req.getTransCode().trim());
-        processedTransaction.setAmount(req.getAmount());
-        processedTransaction.setProcessedTransCreatedAt(LocalDateTime.now());
-//        processedTransactionRepository.save(processedTransaction);
-//
-        try{
-            // Force Hibernate to flush the insert statement to the DB instantly
-            // This forces the DB engine to evaluate the unique constraint on "trans_code"
-            processedTransactionRepository.saveAndFlush(processedTransaction);
-        }catch (DataIntegrityViolationException e){
-            logger.error("Idempotency match detected via database constraint for transCode: {}. Processing silent playback.", req.getTransCode());
-            ResponseVO<Boolean> playbackRes = new ResponseVO<>();
-            playbackRes.setMsg("Amount transfer already processed successfully! (Idempotent Playback)");
-            playbackRes.setStatusCode(HttpStatus.OK.value());
-            playbackRes.setResult(true);
-            return new ResponseEntity<>(playbackRes,HttpStatus.OK);
+        // Records the transaction code. If the code is already used, nothing is inserted and 0 is returned,
+        // so the DB transaction stays usable and a repeated request gets a proper answer
+        String transCode = req.getTransCode().trim();
+        int inserted = processedTransactionRepository.insertIfNew(
+                req.getFromAccount(), req.getToAccount(), transCode, req.getAmount(), LocalDateTime.now());
+        if(inserted==0){
+            return replayProcessedTransfer(req, transCode);
         }
 
         // deadlock prevention via ordered locking
@@ -332,6 +349,45 @@ public class AccountServiceImpl implements AccountService {
         return new ResponseEntity<>(res,HttpStatus.OK);
     }
 
+    // Gives the final answer for transfers without a known result. Codes whose money did not move are closed first,
+    // so they can never move money later. Returns the codes whose money moved.
+    // Not @Transactional: each code is saved on its own, so one that is still running does not undo the others
+    @Override
+    public ResponseEntity<ResponseVO<Set<String>>> settleTransfers(List<AmountTransferReqDto> transfers) {
+        for(AmountTransferReqDto transfer : transfers){
+            int closed = processedTransactionRepository.cancelIfNew(transfer.getFromAccount(), transfer.getToAccount(),
+                    transfer.getTransCode(), transfer.getAmount(), LocalDateTime.now());
+            if(closed==1){
+                logger.info("Transfer closed before any money moved. transCode: {}", transfer.getTransCode());
+            }
+        }
+        return verifyProcessedTransactions(transfers.stream().map(AmountTransferReqDto::getTransCode).collect(Collectors.toSet()));
+    }
+
+    // the code was used before: answer "already processed" only when it was for this same transfer
+    private ResponseEntity<ResponseVO<Boolean>> replayProcessedTransfer(AmountTransferReqDto req, String transCode){
+        ProcessedTransaction processed = processedTransactionRepository.findByTransCode(transCode)
+                .orElseThrow(() -> new IllegalStateException("Processed transaction missing for code: "+transCode));
+
+        boolean sameTransfer = processed.getFromAccount().equals(req.getFromAccount())
+                && processed.getToAccount().equals(req.getToAccount())
+                && processed.getAmount().compareTo(req.getAmount())==0;
+        if(!sameTransfer){
+            throw new BadRequestException("Transaction code is already used for a different transfer.");
+        }
+
+        if(processed.isCancelled()){
+            throw new BadRequestException("This transfer took too long and was cancelled. No money was moved.");
+        }
+
+        logger.info("Transfer already processed for transCode: {}. Money is not moved again.", transCode);
+        ResponseVO<Boolean> playbackRes = new ResponseVO<>();
+        playbackRes.setMsg("Amount transfer already processed successfully! (Idempotent Playback)");
+        playbackRes.setStatusCode(HttpStatus.OK.value());
+        playbackRes.setResult(true);
+        return new ResponseEntity<>(playbackRes,HttpStatus.OK);
+    }
+
     private void validateTransferAmountRequest(AmountTransferReqDto req){
         if (req == null) {
             throw new BadRequestException("Request body cannot be null.");
@@ -339,11 +395,15 @@ public class AccountServiceImpl implements AccountService {
         if (req.getTransCode() == null || req.getTransCode().trim().isEmpty()) {
             throw new BadRequestException("Transaction code is required for transfer processing.");
         }
-        if(req.getFromAccount()==req.getToAccount()){
+        if(Objects.equals(req.getFromAccount(), req.getToAccount())){
             throw new BadRequestException("Cannot transfer amount to same account!");
         }
         if (req.getAmount() == null || req.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
             throw new BadRequestException("Invalid transfer amount provided.");
+        }
+        // balances are stored with 2 decimals, a smaller part would be rounded and change the total money
+        if (req.getAmount().stripTrailingZeros().scale() > 2) {
+            throw new BadRequestException("Transfer amount can have at most 2 decimal places.");
         }
 //        if (req.getAmount().compareTo(BigDecimal.valueOf(50000d)) > 0) {
 //            throw new BadRequestException("Transfer amount limit exceed!");

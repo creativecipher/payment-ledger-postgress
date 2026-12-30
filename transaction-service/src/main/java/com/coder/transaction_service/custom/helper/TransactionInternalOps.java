@@ -29,6 +29,10 @@ public class TransactionInternalOps {
         if(req==null || req.getFromAccount()==null || req.getToAccount()==null || req.getAmount()==null || req.getTransType()==null || req.getTransType().trim().isEmpty()){
             throw new BadRequestException("Requested Transaction should not be empty!");
         }
+        // without a code a repeated request cannot be recognised, and the customer would pay twice
+        if(req.getTransCode()==null || req.getTransCode().trim().isEmpty()){
+            throw new BadRequestException("Transaction code is required.");
+        }
         if( req.getAmount().compareTo(BigDecimal.ZERO)<=0){
             throw new BadRequestException("Invalid amount provided for transfer");
         }

@@ -2,6 +2,8 @@ package com.coder.transaction_service.custom.exceptions;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.BindException;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
@@ -23,6 +25,13 @@ public class GlobalExceptionHandling {
                 .path(req.getDescription(false).replace("uri=",""))
                 .build();
         return new ResponseEntity<>(errorResponse,HttpStatus.BAD_REQUEST);
+    }
+    // a filter or page number in the address has a wrong value, for example status=ABC
+    @ExceptionHandler(BindException.class)
+    ResponseEntity<ErrorResponse> handleBindException(BindException ex, WebRequest req){
+        FieldError field = ex.getFieldError();
+        return handleBadRequestException(
+                new BadRequestException(field!=null ? "Invalid value for "+field.getField()+"." : "Invalid request."), req);
     }
     @ExceptionHandler(TransactionFailedException.class)
     public ResponseEntity<ErrorResponse> handleTransactionFailedException(TransactionFailedException ex, WebRequest request){

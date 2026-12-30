@@ -1,6 +1,7 @@
 package com.coder.customer_service.controller;
 
 import com.coder.customer_service.custom.ResponseVO;
+import com.coder.customer_service.custom.exceptions.ForbiddenException;
 import com.coder.customer_service.dto.reqDto.CustomerRegistrationRequest;
 import com.coder.customer_service.dto.resDto.CustomerRegistrationResponse;
 import com.coder.customer_service.dto.resDto.CustomerResponse;
@@ -43,7 +44,15 @@ public class CustomerDetailsController {
     }
 
     @GetMapping("{customerId}")
-    ResponseEntity<ResponseVO<?>> getCustomerById(@PathVariable Long customerId){
+    ResponseEntity<ResponseVO<?>> getCustomerById(@PathVariable Long customerId,
+                                                  @RequestHeader(value = "X-Auth-User-Id",required = false) String loggedInUser,
+                                                  @RequestHeader(value = "X-Auth-Customer-Id",required = false) Long loggedInCustomerId){
+        // the gateway adds X-Auth-User-Id to every customer request, so those may only read their own details
+        // account-service calls this API directly, without that header
+        if(loggedInUser!=null && !customerId.equals(loggedInCustomerId)){
+            throw new ForbiddenException("You can only see your own details.");
+        }
+
         CustomerResponse customerResponse = customerDetailsService.getCustomerById(customerId);
         if(customerResponse!=null){
             ResponseVO responseVO = new ResponseVO();

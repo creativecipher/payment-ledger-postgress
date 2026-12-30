@@ -1,12 +1,19 @@
 package com.coder.transaction_service.controller;
 
 import com.coder.transaction_service.custom.ResponseVO;
+import com.coder.transaction_service.dto.reDto.TransactionSearchRequest;
 import com.coder.transaction_service.dto.reDto.TransactionsRequest;
+import com.coder.transaction_service.dto.resDto.PageResponse;
+import com.coder.transaction_service.dto.resDto.TransactionResponse;
+import com.coder.transaction_service.modelLayer.enums.TransactionStatus;
 import com.coder.transaction_service.modelLayer.model.Transactions;
 import com.coder.transaction_service.serviceLayer.TransactionsService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
 
 @RestController
 @RequiredArgsConstructor
@@ -38,7 +45,22 @@ public class TransactionsController {
 //    }
 
         @GetMapping("transCode/{transCode}")
-    ResponseEntity<ResponseVO<Transactions>> findByTransCode(@PathVariable String transCode){
-        return transactionsService.findByTransCode(transCode);
+    ResponseEntity<ResponseVO<Transactions>> findByTransCode(@PathVariable String transCode,
+                                                               @RequestHeader(value = "X-Auth-Customer-Id",required = false) Long customerId){
+        return transactionsService.findByTransCode(transCode,customerId);
+    }
+
+    // the customer id comes only from the login token, so nobody can ask for another customer's payments
+    @GetMapping("my-transactions")
+    ResponseEntity<ResponseVO<PageResponse<TransactionResponse>>> getMyTransactions(
+            @Valid @ModelAttribute TransactionSearchRequest req,
+            @RequestHeader(value = "X-Auth-Customer-Id",required = false) Long customerId){
+        return transactionsService.getMyTransactions(req,customerId);
+    }
+
+    @GetMapping("my-status-counts")
+    ResponseEntity<ResponseVO<Map<TransactionStatus,Long>>> getMyStatusCounts(
+            @RequestHeader(value = "X-Auth-Customer-Id",required = false) Long customerId){
+        return transactionsService.getMyStatusCounts(customerId);
     }
 }

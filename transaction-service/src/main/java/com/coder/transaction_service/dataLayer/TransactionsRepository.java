@@ -3,6 +3,7 @@ package com.coder.transaction_service.dataLayer;
 import com.coder.transaction_service.modelLayer.enums.TransactionStatus;
 import com.coder.transaction_service.modelLayer.model.Transactions;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -14,19 +15,31 @@ import java.util.Optional;
 import java.util.Set;
 
 @Repository
-public interface TransactionsRepository extends JpaRepository<Transactions,Long> {
+public interface TransactionsRepository extends JpaRepository<Transactions,Long>, JpaSpecificationExecutor<Transactions> {
 
     Optional<Transactions> findByTransCode(String transCode);
 
-    @Query("SELECT t.transCode FROM Transactions t " +
+    @Query("SELECT t FROM Transactions t " +
             " WHERE t.transStatus in :transStatus " +
             " AND t.transCreatedAt <= :recentTime")
-    Optional<Set<String>> findByTransStatusAndTransCreatedAt(@Param("transStatus") List<TransactionStatus> transStatus, @Param("recentTime") LocalDateTime recentTime);
+    List<Transactions> findByTransStatusAndTransCreatedAt(@Param("transStatus") List<TransactionStatus> transStatus, @Param("recentTime") LocalDateTime recentTime);
 
     @Modifying
     @Query("UPDATE Transactions t " +
             " SET t.transStatus = :status " +
             " WHERE t.transCode in :transCode ")
     int updateTransactionStatus(@Param("transCode") Set<String> transCode,@Param("status") TransactionStatus status);
+
+    // counts the same payments that the transaction history shows
+    @Query("SELECT t.transStatus AS status, COUNT(t) AS total FROM Transactions t " +
+            " WHERE t.fromAccount in :accountIds " +
+            " OR (t.toAccount in :accountIds AND t.transStatus = com.coder.transaction_service.modelLayer.enums.TransactionStatus.SUCCESS) " +
+            " GROUP BY t.transStatus")
+    List<StatusCount> countByStatus(@Param("accountIds") Set<Long> accountIds);
+
+    interface StatusCount {
+        TransactionStatus getStatus();
+        long getTotal();
+    }
 
 }

@@ -7,7 +7,9 @@ import com.coder.transaction_service.custom.exceptions.TransactionFailedExceptio
 import com.coder.transaction_service.custom.gateways.AccountServiceGateway;
 import com.coder.transaction_service.custom.helper.TransactionInternalOps;
 import com.coder.transaction_service.dataLayer.TransactionsRepository;
+import com.coder.transaction_service.dto.reDto.AmountTransferReqDto;
 import com.coder.transaction_service.modelLayer.enums.TransactionStatus;
+import com.coder.transaction_service.modelLayer.model.Transactions;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.http.HttpStatus;
@@ -20,8 +22,8 @@ import org.springframework.web.client.HttpClientErrorException;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Component
 @RequiredArgsConstructor
@@ -42,19 +44,32 @@ public class TransactionReconciliationSheduler {
         // Enforce safe 30-second aging threshold to give original processing threads breathing room
         LocalDateTime agingThreshold = LocalDateTime.now().minusSeconds(30);
 
-        Optional<Set<String>> strandedCodesOpt = transactionsRepository.findByTransStatusAndTransCreatedAt(transactionStatusList,agingThreshold);
+        List<Transactions> strandedTransactions = transactionsRepository.findByTransStatusAndTransCreatedAt(transactionStatusList,agingThreshold);
 
-        if(strandedCodesOpt.isEmpty() || strandedCodesOpt.get().isEmpty()){
+        if(strandedTransactions.isEmpty()){
             log.debug("No stranded INITIALIZED or SUSPENDED transactions found for auto-reconciliation.");
             return;
         }
 
-        //Wrapped in a new HashSet to guarantee full modifiability and prevent UnsupportedOperationException
-        Set<String> unClearifyStatusTransaction = new HashSet<>(strandedCodesOpt.get());
+        List<AmountTransferReqDto> transfers = strandedTransactions.stream()
+                .map(transaction -> AmountTransferReqDto
+                        .builder()
+                        .amount(transaction.getAmount())
+                        .fromAccount(transaction.getFromAccount())
+                        .toAccount(transaction.getToAccount())
+                        .transCode(transaction.getTransCode())
+                        .build())
+                .toList();
+
+        //Collected into a new HashSet to guarantee full modifiability and prevent UnsupportedOperationException
+        Set<String> unClearifyStatusTransaction = transfers.stream()
+                .map(AmountTransferReqDto::getTransCode)
+                .collect(Collectors.toCollection(HashSet::new));
         log.info("Found {} stranded transaction(s) requiring verification lookup.", unClearifyStatusTransaction.size());
 
         try{
-            ResponseEntity<ResponseVO<Set<String>>> response = accountServiceGateway.verifyProcessedTransaction(unClearifyStatusTransaction);
+            // the codes that are not in the answer are closed in account-service, so FAILED is always final
+            ResponseEntity<ResponseVO<Set<String>>> response = accountServiceGateway.settleTransfers(transfers);
 
             if(response.getStatusCode().is2xxSuccessful() && response.getBody()!=null){
                 ResponseVO<Set<String>> res = response.getBody();

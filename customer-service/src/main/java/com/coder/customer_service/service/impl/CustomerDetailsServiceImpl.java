@@ -2,6 +2,7 @@ package com.coder.customer_service.service.impl;
 
 import com.coder.customer_service.apiSecurityPkg.util.JwtGeneratorUtil;
 import com.coder.customer_service.custom.exceptions.BadRequestException;
+import com.coder.customer_service.custom.exceptions.InvalidInputException;
 import com.coder.customer_service.custom.exceptions.ResourceNotFoundException;
 import com.coder.customer_service.custom.exceptions.UnauthorizedException;
 import com.coder.customer_service.dto.reqDto.CustomerRegistrationRequest;
@@ -62,10 +63,10 @@ public class CustomerDetailsServiceImpl implements CustomerDetailsService {
 
     @Override
     public String loginCustomer(LoginDto reqDto) {
-        if(reqDto==null || reqDto.getEmailId()==null || reqDto.getEmailId().trim().isEmpty()
-                || reqDto.getPassword()==null || reqDto.getPassword().trim().isEmpty()){
+        if(reqDto==null || reqDto.getEmailId()==null || reqDto.getEmailId().trim().isEmpty()){
             throw new BadRequestException("Invalid Input fields");
         }
+        requirePassword(reqDto.getPassword());
         CustomerDetails customerDetails = authenticateUser(reqDto.getEmailId(),reqDto.getPassword());
         return generateTokenFromUsername(customerDetails.getEmailId(),customerDetails.getCustomerId());
     }
@@ -102,10 +103,14 @@ public class CustomerDetailsServiceImpl implements CustomerDetailsService {
     }
 
     private String encryptPassword(String password){
-        if(password==null || password.trim().isEmpty()){
-            password = "Test@123";
-        }
+        requirePassword(password);
         return passwordEncoder.encode(password);
+    }
+
+    private void requirePassword(String password){
+        if(password==null || password.isBlank()){
+            throw new InvalidInputException("Password is required and cannot be blank.");
+        }
     }
 }
 

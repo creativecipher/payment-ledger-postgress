@@ -43,4 +43,8 @@ public class ProcessedTransaction {
 
     @Column(name = "processed_trans_created_at",nullable = false,updatable = false)
     private LocalDateTime processedTransCreatedAt;
+
+    // true: the code was closed before any money moved, so a late transfer with it is refused
+    @Column(name = "cancelled",nullable = false,columnDefinition = "boolean default false")
+    private boolean cancelled;
 }

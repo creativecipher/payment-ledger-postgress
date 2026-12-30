@@ -6,8 +6,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-import java.math.BigDecimal;
-
 @AllArgsConstructor
 @NoArgsConstructor
 @Getter
@@ -16,5 +14,5 @@ public class AccountCreationRequest {
     private Long customerId;
     private Long bankId;
     private AccountType accountType;
-    private BigDecimal balance;
+    // no balance here: the bank decides the opening balance, not the customer
 }

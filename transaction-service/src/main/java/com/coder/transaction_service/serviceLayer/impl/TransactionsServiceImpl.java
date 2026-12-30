@@ -6,9 +6,13 @@ import com.coder.transaction_service.custom.exceptions.RemoteInfrastructureExcep
 import com.coder.transaction_service.custom.exceptions.TransactionFailedException;
 import com.coder.transaction_service.custom.gateways.AccountServiceGateway;
 import com.coder.transaction_service.custom.helper.TransactionInternalOps;
+import com.coder.transaction_service.dataLayer.TransactionSpecifications;
 import com.coder.transaction_service.dataLayer.TransactionsRepository;
 import com.coder.transaction_service.dto.reDto.AmountTransferReqDto;
+import com.coder.transaction_service.dto.reDto.TransactionSearchRequest;
 import com.coder.transaction_service.dto.reDto.TransactionsRequest;
+import com.coder.transaction_service.dto.resDto.PageResponse;
+import com.coder.transaction_service.dto.resDto.TransactionResponse;
 import com.coder.transaction_service.modelLayer.enums.TransactionStatus;
 import com.coder.transaction_service.modelLayer.enums.TransactionType;
 import com.coder.transaction_service.modelLayer.model.Transactions;
@@ -16,14 +20,19 @@ import com.coder.transaction_service.serviceLayer.TransactionsService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpClientErrorException;
 
+import java.util.EnumMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
-import java.util.UUID;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -49,12 +58,11 @@ public class TransactionsServiceImpl implements TransactionsService {
 
         TransactionType transactionType = transactionInternalOps.validateTransactionRequest(req);
 
-        String transCode = req.getTransCode()==null || req.getTransCode().trim().isEmpty()
-                ? UUID.randomUUID().toString()
-                : req.getTransCode().trim();
+        String transCode = req.getTransCode().trim();
 
         Optional<Transactions> existingTransactions = transactionsRepository.findByTransCode(transCode);
         if(existingTransactions.isPresent()){
+            checkSamePayment(existingTransactions.get(),req,customerId);
             log.info("Idempotency key hit detected for transCode: {}, Processing transparent playback.",transCode);
             return handleIdempotentPlayback(existingTransactions.get());
         }
@@ -132,12 +140,14 @@ public class TransactionsServiceImpl implements TransactionsService {
     }
 
     @Override
-    public ResponseEntity<ResponseVO<Transactions>> findByTransCode(String transCode) {
+    public ResponseEntity<ResponseVO<Transactions>> findByTransCode(String transCode, Long customerId) {
 
         if(transCode==null || transCode.trim().isEmpty()){
             throw new BadRequestException("Requested Transaction Code should not be empty!");
         }
+        // a payment of other customers gets the same answer as an unknown code
         return transactionsRepository.findByTransCode(transCode)
+                .filter(transaction -> isVisibleTo(accountsOf(customerId),transaction))
                 .map(transaction -> {
                     ResponseVO<Transactions> responseVO = new ResponseVO<>();
                     responseVO.setResult(transaction);
@@ -153,6 +163,57 @@ public class TransactionsServiceImpl implements TransactionsService {
                 });
     }
 
+    @Override
+    public ResponseEntity<ResponseVO<PageResponse<TransactionResponse>>> getMyTransactions(TransactionSearchRequest req, Long customerId) {
+        Set<Long> accountIds = accountsOf(customerId);
+
+        // the id decides the order of rows with equal values, so no row is shown twice or skipped between pages
+        Sort sort = Sort.by(req.getSortDirection(),req.getSortBy()).and(Sort.by(Sort.Direction.DESC,"trasId"));
+        PageRequest pageRequest = PageRequest.of(req.getPage()-1,req.getSize(),sort);
+
+        Page<TransactionResponse> transactions = accountIds.isEmpty()
+                ? Page.empty(pageRequest)
+                : transactionsRepository.findAll(TransactionSpecifications.matching(req,accountIds),pageRequest)
+                        .map(transaction -> TransactionResponse.of(transaction,accountIds));
+
+        return ok("Transactions found: "+transactions.getTotalElements(), PageResponse.of(transactions));
+    }
+
+    @Override
+    public ResponseEntity<ResponseVO<Map<TransactionStatus,Long>>> getMyStatusCounts(Long customerId) {
+        Set<Long> accountIds = accountsOf(customerId);
+
+        Map<TransactionStatus,Long> counts = new EnumMap<>(TransactionStatus.class);
+        for(TransactionStatus status : TransactionStatus.values()){
+            counts.put(status,0L);
+        }
+        if(!accountIds.isEmpty()){
+            transactionsRepository.countByStatus(accountIds).forEach(count -> counts.put(count.getStatus(),count.getTotal()));
+        }
+        return ok("Status counts found!", counts);
+    }
+
+    // same rule as TransactionSpecifications: the sender always sees the payment, the receiver only when it succeeded
+    private boolean isVisibleTo(Set<Long> accountIds, Transactions transaction){
+        return accountIds.contains(transaction.getFromAccount())
+                || (transaction.getTransStatus()==TransactionStatus.SUCCESS && accountIds.contains(transaction.getToAccount()));
+    }
+
+    private Set<Long> accountsOf(Long customerId){
+        if(customerId==null){
+            throw new BadRequestException("Please log in again to see your transactions.");
+        }
+        return accountServiceGateway.getCustomerAccountIds(customerId);
+    }
+
+    private <T> ResponseEntity<ResponseVO<T>> ok(String msg, T result){
+        ResponseVO<T> responseVO = new ResponseVO<>();
+        responseVO.setStatusCode(HttpStatus.OK.value());
+        responseVO.setMsg(msg);
+        responseVO.setResult(result);
+        return new ResponseEntity<>(responseVO,HttpStatus.OK);
+    }
+
     // account-service sends its error as JSON, only the "message" part is meant for the customer
     private String extractRefusalReason(HttpClientErrorException e){
         try{
@@ -164,6 +225,17 @@ public class TransactionsServiceImpl implements TransactionsService {
             log.warn("Could not read the refusal reason from Account Service response", parseException);
         }
         return "Transfer was refused by account service.";
+    }
+
+    // a used code is only replayed for the same payment by the same customer
+    // the message never says whose payment it was
+    private void checkSamePayment(Transactions existing, TransactionsRequest req, Long customerId){
+        boolean samePayment = existing.getFromAccount().equals(req.getFromAccount())
+                && Objects.equals(existing.getToAccount(),req.getToAccount())
+                && existing.getAmount().compareTo(req.getAmount())==0;
+        if(!samePayment || !accountsOf(customerId).contains(existing.getFromAccount())){
+            throw new BadRequestException("Transaction code is already used for a different transfer.");
+        }
     }
 
     private ResponseEntity<ResponseVO<Transactions>> handleIdempotentPlayback(Transactions existingTransaction){
