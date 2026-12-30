@@ -1,1 +1,9 @@
 .idea/
+
+/data
+
+# dont push .env file on git
+/api-gateway/.env
+/account-service/.env
+/customer-service/.env
+/transaction-service/.env
